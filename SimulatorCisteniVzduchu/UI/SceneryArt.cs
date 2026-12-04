@@ -22,8 +22,18 @@ public static class SceneryArt
     public static Texture2D SoundOn { get; private set; }
     public static Texture2D SoundOff { get; private set; }
 
+    public static Texture2D Title { get; private set; }
+
+    private static bool _loaded;
+
     public static void Load(ContentManager content)
     {
+        // Menu i hra volají Load – obrázky stačí načíst jednou.
+        if (_loaded)
+            return;
+        _loaded = true;
+
+        Title = Assets.TryLoadTexture(content, "Sprites/title");
         SkySmog = Assets.TryLoadTexture(content, "Sprites/bg_sky_smog");
         SkyClean = Assets.TryLoadTexture(content, "Sprites/bg_sky_clean");
         SmogCloud = Assets.TryLoadTexture(content, "Sprites/smog_cloud");

@@ -20,6 +20,12 @@ public class GameState
     /// <summary>Kolik smogu za celou hru vypustily továrny záporáka zpátky do vzduchu.</summary>
     public double TotalPolluted { get; private set; }
 
+    /// <summary>Kolikrát hráč klikl na kytku (pro statistiky na konci hry).</summary>
+    public int Clicks { get; private set; }
+
+    /// <summary>Jak dlouho se hraje (sekundy, pro statistiky na konci hry).</summary>
+    public double PlaySeconds { get; private set; }
+
     private readonly Dictionary<string, int> _owned = new();
 
     public GameState(Balance balance)
@@ -84,7 +90,22 @@ public class GameState
     {
         double gained = PerClick;
         AddSmog(gained);
+        Clicks++;
         return gained;
+    }
+
+    public void AddPlayTime(double seconds) => PlaySeconds += seconds;
+
+    /// <summary>Kolik kusů vylepšení hráč celkem koupil.</summary>
+    public int UpgradesBought
+    {
+        get
+        {
+            int count = 0;
+            foreach (int owned in _owned.Values)
+                count += owned;
+            return count;
+        }
     }
 
     public void Update(double deltaSeconds)
@@ -126,6 +147,8 @@ public class GameState
         TotalCleaned = TotalCleaned,
         TotalPolluted = TotalPolluted,
         Owned = new Dictionary<string, int>(_owned),
+        Clicks = Clicks,
+        PlaySeconds = PlaySeconds,
     };
 
     public void LoadFrom(SaveData save)
@@ -133,6 +156,8 @@ public class GameState
         Smog = save.Smog;
         TotalCleaned = save.TotalCleaned;
         TotalPolluted = save.TotalPolluted;
+        Clicks = save.Clicks;
+        PlaySeconds = save.PlaySeconds;
         _owned.Clear();
         foreach (var (id, count) in save.Owned)
             _owned[id] = count;

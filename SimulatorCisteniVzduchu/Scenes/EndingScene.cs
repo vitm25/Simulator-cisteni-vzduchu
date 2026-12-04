@@ -26,7 +26,15 @@ public class EndingScene : Scene
     private int _lastFrame = -1;
     private readonly SoundLoop _spaceWind = new("Sounds/ending_silence_wind", fadePerSecond: 0.25f);
 
-    public EndingScene(AirGame game) : base(game) { }
+    /// <summary>Statistiky dohrané hry (null = koncovka bez statistik).</summary>
+    private readonly GameStats _stats;
+    private bool _showStats;
+    private float _statsTime;
+
+    public EndingScene(AirGame game, GameStats stats = null) : base(game)
+    {
+        _stats = stats;
+    }
 
     public override void Unload() => _spaceWind.Stop();
 
@@ -66,11 +74,30 @@ public class EndingScene : Scene
 
     public override void Update(GameTime gameTime)
     {
-        _time += (float)gameTime.ElapsedGameTime.TotalSeconds;
+        float dt = (float)gameTime.ElapsedGameTime.TotalSeconds;
+        _time += dt;
+        if (_showStats)
+            _statsTime += dt;
 
-        // Mezerník / klik přeskočí na další snímek.
-        if (!AnimationDone && (Input.KeyPressed(Keys.Space) || Input.LeftClicked))
-            _time = (CurrentFrame + 1) * FrameDuration;
+        if (Input.KeyPressed(Keys.Escape))
+        {
+            Game.Scenes.ChangeScene(new MenuScene(Game));
+            return;
+        }
+
+        // Mezerník / Enter / klik: během animace přeskočí na další snímek,
+        // po ní ukáže statistiky a potom vrátí do hlavního menu.
+        bool alt = Input.KeyDown(Keys.LeftAlt) || Input.KeyDown(Keys.RightAlt);
+        bool next = Input.KeyPressed(Keys.Space) || Input.LeftClicked || (Input.KeyPressed(Keys.Enter) && !alt);
+        if (next)
+        {
+            if (!AnimationDone)
+                _time = (CurrentFrame + 1) * FrameDuration;
+            else if (!_showStats && _stats != null)
+                _showStats = true;
+            else
+                Game.Scenes.ChangeScene(new MenuScene(Game));
+        }
 
         while (_lastFrame < CurrentFrame)
         {
@@ -79,10 +106,7 @@ public class EndingScene : Scene
             if (_lastFrame == CurrentFrame)
                 OnFrameStart(_lastFrame);
         }
-        _spaceWind.Update((float)gameTime.ElapsedGameTime.TotalSeconds);
-
-        if (AnimationDone && Input.KeyPressed(Keys.Enter))
-            Game.Scenes.ChangeScene(new GameScene(Game));
+        _spaceWind.Update(dt);
     }
 
     public override void Draw(GameTime gameTime, SpriteBatch batch)
@@ -96,14 +120,75 @@ public class EndingScene : Scene
         else
             DrawPlaceholder(batch, frame);
 
-        if (AnimationDone)
+        if (_showStats)
+        {
+            DrawStats(batch);
+        }
+        else if (AnimationDone)
         {
             float blink = 0.6f + 0.4f * MathF.Sin(_time * 4);
-            batch.DrawTextCentered(Assets.FontMain, "Enter – nová hra     Esc – konec",
-                new Vector2(960, 1020), Color.White * blink);
+            string prompt = _stats != null ? "Klikni nebo Enter – statistiky" : "Klikni nebo Enter – hlavní menu";
+            batch.DrawTextCentered(Assets.FontMain, prompt, new Vector2(960, 1020), Color.White * blink);
         }
 
         batch.End();
+    }
+
+    // ---------- Statistiky po koncovce ----------
+
+    private void DrawStats(SpriteBatch batch)
+    {
+        // Poslední snímek (trosky ve vesmíru) ztmavíme a přes něj dáme papírovou tabulku.
+        batch.DrawRect(new Rectangle(0, 0, AirGame.ScreenWidth, AirGame.ScreenHeight), Color.Black * 0.6f);
+
+        var paper = new Color(245, 238, 215);
+        var ink = new Color(50, 40, 35);
+        var panel = new Rectangle(460, 110, 1000, 820);
+        float pop = Math.Min(1, _statsTime / 0.25f);   // tabulka krátce „vyjede“
+        panel.Offset(0, (int)((1 - pop) * 60));
+
+        batch.DrawRect(panel, paper * pop);
+        batch.DrawFrame(panel, 6, new Color(30, 25, 20) * pop);
+        batch.DrawTextCentered(Assets.FontBig, "Statistiky", new Vector2(panel.Center.X, panel.Y + 70), ink * pop);
+
+        var rows = new (string label, string value)[]
+        {
+            ("Čas hraní", FormatTime(_stats.PlaySeconds)),
+            ("Kliknutí na kytku", NumberFormat.Whole(_stats.Clicks)),
+            ("Vyčištěno smogu", NumberFormat.Whole(_stats.TotalCleaned)),
+            ("Smog z továren záporáka", NumberFormat.Whole(_stats.TotalPolluted)),
+            ("Koupená vylepšení", NumberFormat.Whole(_stats.UpgradesBought)),
+            ("Zničené továrny", $"{_stats.FactoriesDestroyed} z {_stats.FactoriesBuilt}"),
+            ("Zbývající planety", "0"),
+        };
+
+        for (int i = 0; i < rows.Length; i++)
+        {
+            float y = panel.Y + 170 + i * 82;
+            // Řádky se objevují postupně jeden po druhém.
+            float alpha = Math.Clamp((_statsTime - 0.3f - i * 0.18f) / 0.25f, 0, 1);
+            if (alpha <= 0)
+                continue;
+
+            bool last = i == rows.Length - 1;
+            Color color = (last ? new Color(190, 30, 30) : ink) * alpha;
+            batch.DrawString(Assets.FontMain, rows[i].label, new Vector2(panel.X + 70, y), color);
+            Vector2 size = Assets.FontMain.MeasureString(rows[i].value);
+            batch.DrawString(Assets.FontMain, rows[i].value, new Vector2(panel.Right - 70 - size.X, y), color);
+            if (!last)
+                batch.DrawRect(new Rectangle(panel.X + 60, (int)y + 58, panel.Width - 120, 2), ink * 0.15f * alpha);
+        }
+
+        float blink = 0.6f + 0.4f * MathF.Sin(_time * 4);
+        batch.DrawTextCentered(Assets.FontMain, "Klikni nebo Enter – hlavní menu", new Vector2(960, 1020), Color.White * blink);
+    }
+
+    private static string FormatTime(double seconds)
+    {
+        var t = TimeSpan.FromSeconds(seconds);
+        if (t.TotalHours >= 1)
+            return $"{(int)t.TotalHours} h {t.Minutes} min {t.Seconds} s";
+        return $"{(int)t.TotalMinutes} min {t.Seconds} s";
     }
 
     // ---------- Placeholder snímky (dokud nejsou obrázky z Malování) ----------

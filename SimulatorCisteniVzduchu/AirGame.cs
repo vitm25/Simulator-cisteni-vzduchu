@@ -27,18 +27,22 @@ public class AirGame : Game
 
     public AirGame()
     {
+        // Nastavení z minula (zvuk, celá obrazovka / okno).
+        Settings.Load();
+        bool fullScreen = Settings.Current.FullScreen;
+
         _graphics = new GraphicsDeviceManager(this)
         {
             // Bezokrajový fullscreen v rozlišení plochy (bez přepínání režimu monitoru).
-            IsFullScreen = true,
+            IsFullScreen = fullScreen,
             HardwareModeSwitch = false,
-            PreferredBackBufferWidth = GraphicsAdapter.DefaultAdapter.CurrentDisplayMode.Width,
-            PreferredBackBufferHeight = GraphicsAdapter.DefaultAdapter.CurrentDisplayMode.Height,
+            PreferredBackBufferWidth = fullScreen ? GraphicsAdapter.DefaultAdapter.CurrentDisplayMode.Width : WindowedWidth,
+            PreferredBackBufferHeight = fullScreen ? GraphicsAdapter.DefaultAdapter.CurrentDisplayMode.Height : WindowedHeight,
             SynchronizeWithVerticalRetrace = true,
         };
         Content.RootDirectory = "Content";
         IsMouseVisible = true;
-        Window.Title = "Simulator cisteni vzduchu";
+        Window.Title = "Simulátor čištění vzduchu";
         Window.AllowUserResizing = true;
         Window.ClientSizeChanged += (_, _) => UpdateCanvasDestination();
 
@@ -54,24 +58,23 @@ public class AirGame : Game
 
         Assets.Load(GraphicsDevice, Content);
         Sounds.Init(Content);
+        Sounds.SetMuted(!Settings.Current.SoundOn);
 
-        Scenes.ChangeScene(new GameScene(this));
+        Scenes.ChangeScene(new MenuScene(this));
     }
 
     protected override void Update(GameTime gameTime)
     {
         Input.Update(this);
 
-        if (Input.KeyPressed(Keys.Escape))
-            Exit();
-
+        // Esc si řeší každá scéna sama (ve hře = uložit a do menu, v menu = konec).
         bool alt = Input.KeyDown(Keys.LeftAlt) || Input.KeyDown(Keys.RightAlt);
         if (Input.KeyPressed(Keys.F11) || (alt && Input.KeyPressed(Keys.Enter)))
             ToggleFullScreen();
 
         // M = vypnout / zapnout všechny zvuky.
         if (Input.KeyPressed(Keys.M))
-            Sounds.ToggleMute();
+            Settings.ToggleSound();
 
         Scenes.Update(gameTime);
         base.Update(gameTime);
@@ -124,6 +127,9 @@ public class AirGame : Game
 
         _graphics.ApplyChanges();
         UpdateCanvasDestination();
+
+        Settings.Current.FullScreen = _graphics.IsFullScreen;
+        Settings.Save();
     }
 
     /// <summary>

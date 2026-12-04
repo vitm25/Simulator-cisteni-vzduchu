@@ -38,6 +38,8 @@ public static class Sounds
 
     public static void ToggleMute() => SoundEffect.MasterVolume = Muted ? 1f : 0f;
 
+    public static void SetMuted(bool muted) => SoundEffect.MasterVolume = muted ? 0f : 1f;
+
     /// <summary>Existuje aspoň jedna varianta tohoto zvuku?</summary>
     public static bool Exists(string name) => Variants(name).Count > 0;
 

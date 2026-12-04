@@ -18,8 +18,15 @@ public static class VillainArt
     public static Texture2D Portrait { get; private set; }
     public static Texture2D FactoryTexture { get; private set; }
 
+    private static bool _loaded;
+
     public static void Load(Microsoft.Xna.Framework.Content.ContentManager content)
     {
+        // Menu i hra volají Load – obrázky stačí načíst jednou.
+        if (_loaded)
+            return;
+        _loaded = true;
+
         Portrait = Assets.TryLoadTexture(content, "Sprites/villain_portrait");
         FactoryTexture = Assets.TryLoadTexture(content, "Sprites/factory");
     }

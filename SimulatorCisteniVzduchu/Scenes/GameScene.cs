@@ -63,7 +63,13 @@ public class GameScene : Scene
     private bool _finished;
     private readonly Ambience _ambience = new();
 
-    public GameScene(AirGame game) : base(game) { }
+    /// <summary>true = nová hra: uložený postup se nenačte a hned se přepíše čistou hrou.</summary>
+    private readonly bool _newGame;
+
+    public GameScene(AirGame game, bool newGame = false) : base(game)
+    {
+        _newGame = newGame;
+    }
 
     public override void Load()
     {
@@ -74,7 +80,7 @@ public class GameScene : Scene
         _story = Story.Load();
         _villain = new Villain(_state, _story);
 
-        var save = SaveSystem.Load();
+        var save = _newGame ? null : SaveSystem.Load();
         if (save != null)
         {
             _state.LoadFrom(save);
@@ -106,6 +112,10 @@ public class GameScene : Scene
 
         for (int i = 0; i < 14; i++)
             _smogClouds.Add(new Vector3(_random.Next(0, 1360), _random.Next(300, 700), _random.Next(15, 45)));
+
+        // Nová hra hned přepíše starý save, aby se k němu nešlo omylem vrátit.
+        if (_newGame)
+            SaveGame();
     }
 
     public override void Unload()
@@ -131,6 +141,14 @@ public class GameScene : Scene
     {
         float dt = (float)gameTime.ElapsedGameTime.TotalSeconds;
         _time += dt;
+        _state.AddPlayTime(dt);
+
+        // Esc = uložit a zpět do hlavního menu (uloží se v Unload).
+        if (Input.KeyPressed(Keys.Escape))
+        {
+            Game.Scenes.ChangeScene(new MenuScene(Game));
+            return;
+        }
 
         _ambience.Update(dt, _state.Oxygen, _state.Progress, ducked: _dialog.IsOpen);
 
@@ -188,7 +206,7 @@ public class GameScene : Scene
         {
             _finished = true;
             SaveSystem.Delete();
-            Game.Scenes.ChangeScene(new EndingScene(Game));
+            Game.Scenes.ChangeScene(new EndingScene(Game, GameStats.From(_state, _villain)));
         }
     }
 
@@ -210,12 +228,8 @@ public class GameScene : Scene
     {
         Point point = mouse.ToPoint();
 
-        if (SoundToggleRect.Contains(point))
-        {
-            Sounds.ToggleMute();
-            Sounds.Play("Sounds/ui_click", 0.6f);
+        if (SoundToggle.TryClick(SoundToggleRect, point))
             return;
-        }
 
         // Továrny mají přednost – stojí v krajině vedle kytky.
         var factory = _villain.TryHit(point);
@@ -566,31 +580,10 @@ public class GameScene : Scene
         if (_state.TotalCleaned < 25)
             batch.DrawTextCentered(Assets.FontBig, "Klikej na kytku!", new Vector2(680, 760), Color.White);
 
-        batch.DrawText(Assets.FontSmall, "F11 – okno / celá obrazovka     Esc – uložit a ukončit",
+        batch.DrawText(Assets.FontSmall, "F11 – okno / celá obrazovka     Esc – uložit a zpět do menu",
             new Vector2(20, AirGame.ScreenHeight - 40), Color.White * 0.8f);
 
-        DrawSoundToggle(batch);
-    }
-
-    /// <summary>Ikonka reproduktoru vpravo nahoře – ukazuje, jestli je zvuk zapnutý, a dá se na ni kliknout.</summary>
-    private void DrawSoundToggle(SpriteBatch batch)
-    {
-        bool muted = Sounds.Muted;
-        bool hover = SoundToggleRect.Contains(Input.MousePosition.ToPoint());
-
-        batch.DrawRect(SoundToggleRect, Color.Black * (hover ? 0.45f : 0.25f));
-        batch.DrawFrame(SoundToggleRect, 3, muted ? new Color(230, 80, 70) : new Color(120, 200, 100));
-
-        var iconRect = new Rectangle(SoundToggleRect.X + 8, SoundToggleRect.Y + 10, 48, 48);
-        var icon = muted ? SceneryArt.SoundOff : SceneryArt.SoundOn;
-        if (icon != null)
-            batch.Draw(icon, iconRect, Color.White);
-
-        string label = muted ? "Zvuk vypnutý" : "Zvuk zapnutý";
-        batch.DrawText(Assets.FontSmall, label, new Vector2(iconRect.Right + 8, SoundToggleRect.Y + 5),
-            muted ? new Color(255, 150, 140) : Color.White);
-        batch.DrawText(Assets.FontSmall, "klikni nebo M", new Vector2(iconRect.Right + 8, SoundToggleRect.Y + 35),
-            Color.White * 0.65f);
+        SoundToggle.Draw(batch, SoundToggleRect);
     }
 
     private void DrawShop(SpriteBatch batch)

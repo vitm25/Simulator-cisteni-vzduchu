@@ -13,6 +13,10 @@ public class SaveData
     public double TotalPolluted { get; set; }
     public Dictionary<string, int> Owned { get; set; } = new();
     public VillainSave Villain { get; set; } = new();
+
+    // Statistiky (starší save je nemá → začnou od nuly)
+    public int Clicks { get; set; }
+    public double PlaySeconds { get; set; }
 }
 
 /// <summary>Uložený stav záporáka.</summary>
@@ -40,11 +44,16 @@ public class FactorySave
 /// </summary>
 public static class SaveSystem
 {
-    private static readonly string SaveFolder = Path.Combine(
+    /// <summary>Složka, kam hra ukládá postup i nastavení.</summary>
+    public static readonly string Folder = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "SimulatorCisteniVzduchu");
 
+    private static string SaveFolder => Folder;
     private static string SavePath => Path.Combine(SaveFolder, "save.json");
+
+    /// <summary>Je uložená rozehraná hra?</summary>
+    public static bool Exists => File.Exists(SavePath);
 
     public static void Save(SaveData data)
     {
@@ -80,14 +89,20 @@ public static class SaveSystem
 
     public static void Delete()
     {
-        try
+        // Když soubor zrovna na chvilku drží jiný program (třeba antivir po zápisu),
+        // Windows ho nemusí smazat hned – zkusíme to proto párkrát.
+        for (int attempt = 0; attempt < 6 && File.Exists(SavePath); attempt++)
         {
-            if (File.Exists(SavePath))
+            try
+            {
                 File.Delete(SavePath);
-        }
-        catch (Exception e)
-        {
-            Console.WriteLine($"Nepodařilo se smazat uloženou hru: {e.Message}");
+            }
+            catch (Exception e)
+            {
+                Console.WriteLine($"Nepodařilo se smazat uloženou hru: {e.Message}");
+            }
+            if (File.Exists(SavePath))
+                System.Threading.Thread.Sleep(50);
         }
     }
 }

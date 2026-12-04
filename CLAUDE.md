@@ -20,7 +20,15 @@ Původní zadání: grafika z MS Malování, všechny zvuky nahrané hlasem, vš
 - Build: `dotnet build` ve složce `SimulatorCisteniVzduchu/`.
 - Virtuální plátno **1920×1080** (všechny souřadnice v kódu jsou v něm), letterbox do celé obrazovky.
   F11 / Alt+Enter = okno 1280×720. Zem začíná na **y = 820**.
-- Scény: `Scenes/GameScene.cs` (hra), `Scenes/EndingScene.cs` (koncovka), `SceneManager`.
+- Scény: `Scenes/MenuScene.cs` (hlavní menu – start hry; Pokračovat / Nová hra s potvrzením / Konec),
+  `Scenes/GameScene.cs` (hra; `newGame: true` = nenačítat save a hned ho přepsat čistou hrou),
+  `Scenes/EndingScene.cs` (koncovka → statistiky z `GameStats` → menu), `SceneManager`.
+- Esc řeší každá scéna sama: ve hře = uložit a do menu, v menu = konec, v koncovce = do menu.
+- Nastavení (zvuk, celá obrazovka) je v `Systems/Settings.cs` → `%LocalAppData%\SimulatorCisteniVzduchu\settings.json`,
+  zvlášť od save. Přepínání zvuku vždy přes `Settings.ToggleSound()` (uloží se). Statistiky (`Clicks`, `PlaySeconds`)
+  jsou v `GameState` a v save. `SaveSystem.Delete()` mazání párkrát zopakuje (Windows někdy soubor chvíli drží).
+- Ikona hry: `Icon.ico` (exe, 256 px PNG + menší bitmapy) a `Icon.bmp` (okno, 256×256 32 bit s průhledností)
+  kreslí Kreslírna, stejně jako logo menu `Content/Sprites/title.png`.
 - Logika bez kreslení je v `Systems/` (`GameState`, `Villain`, `Balance`, `Story`, `SaveSystem`,
   `Sounds`, `Ambience`). Kreslení a UI v `UI/`.
 - Debug klávesy (jen Debug build): **F2** = +10 % smogu k výhře, **F3** = záporák hned postaví továrnu.
